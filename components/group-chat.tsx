@@ -215,7 +215,10 @@ function GroupChat() {
               <SynthesisCard moderadora={debate.moderadora} />
             )}
             {debate.error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p
+                role="alert"
+                className="text-sm wrap-break-word whitespace-pre-line text-destructive"
+              >
                 {debate.error}
               </p>
             )}

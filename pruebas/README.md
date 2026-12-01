@@ -21,6 +21,10 @@ La respuesta es un JSON con `turnos` (quién habla y su texto) y `moderadora.sin
 2. OpenAI (Atlas) y Mistral (Brisa) se alternan, dos turnos cada uno.
 3. El diálogo se envía a DeepSeek (Nova) mediante Ollama, que devuelve la síntesis.
 
+### Moderación desde el navegador
+
+La interfaz llama a `/api/debate?moderacion=navegador`. El servidor genera solo los turnos y el navegador pide la síntesis al Ollama del equipo (`lib/stream-debate.ts`). Así el debate puede funcionar con la app desplegada en Vercel, cuyo servidor no tiene acceso a ese Ollama. Sin ese parámetro, el servidor hace la síntesis como se describe arriba, y es lo que cubren las pruebas de esta carpeta.
+
 ## Cómo llega el perfil al modelo
 
 El navegador envía solo el identificador del perfil. El servidor busca sus instrucciones en `lib/profiles.ts` y las incluye en el mensaje de sistema del participante (`instructions` en OpenAI y un mensaje `system` en Mistral), en `lib/server/debate.ts`.

@@ -1,8 +1,10 @@
 // POST /api/debate
 // Cuerpo: { "pregunta": "...", "perfiles": { "openai": "...", "mistral": "..." } }
 // Responde con JSON. Con "Accept: application/x-ndjson" envía el debate en directo.
+// En directo, "?moderacion=navegador" termina tras los turnos: la síntesis la
+// pide el navegador a su propio Ollama.
 import type { DebateError, DebateEvent, Turn } from "@/lib/debate"
-import { runDebate, validateConfig } from "@/lib/server/debate"
+import { runDebate, runTurns, validateConfig } from "@/lib/server/debate"
 import { ProviderError } from "@/lib/server/providers"
 
 export const maxDuration = 300
@@ -68,6 +70,8 @@ export async function POST(request: Request) {
     }
   }
 
+  const browserModerates =
+    new URL(request.url).searchParams.get("moderacion") === "navegador"
   const abort = new AbortController()
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
@@ -79,11 +83,17 @@ export async function POST(request: Request) {
       }
 
       try {
-        await runDebate(result.config, {
+        const options = {
           id,
           signal: AbortSignal.any([request.signal, abort.signal]),
           onEvent: send,
-        })
+        }
+        if (browserModerates) {
+          await runTurns(result.config, options)
+          send({ tipo: "moderando" })
+        } else {
+          await runDebate(result.config, options)
+        }
       } catch (cause) {
         send({ tipo: "error", error: toDebateError(cause) })
       }

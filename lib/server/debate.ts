@@ -9,11 +9,17 @@ import {
   type DebateEvent,
   type DebateResult,
   type ParticipantId,
-  type Synthesis,
   type Turn,
 } from "@/lib/debate"
 import { isProfileId, PROFILES } from "@/lib/profiles"
 import { modelOf, ProviderError, streamProvider } from "@/lib/server/providers"
+import {
+  parseSynthesis,
+  SYNTHESIS_ERROR,
+  SYNTHESIS_PROMPT,
+  SYNTHESIS_SCHEMA,
+  synthesisMessages,
+} from "@/lib/synthesis"
 
 type Participant = (typeof PARTICIPANTS)[number]
 
@@ -89,70 +95,21 @@ function participantMessages(
   return messages
 }
 
-const SYNTHESIS_PROMPT = `Eres ${MODERATOR.nombre}, la moderadora imparcial de un debate. No apoyas a nadie ni añades opiniones propias.
-Basándote solo en las intervenciones que recibes, devuelve un JSON en español con:
-- "acuerdos": lista de puntos en los que coinciden. Si no hay ninguno, dilo en un único elemento.
-- "desacuerdos": lista de puntos en los que chocan.
-- "cuestionAbierta": una pregunta que haya quedado sin resolver.
-Usa frases breves.`
-
-const SYNTHESIS_SCHEMA = {
-  type: "object",
-  properties: {
-    acuerdos: { type: "array", items: { type: "string" }, minItems: 1 },
-    desacuerdos: { type: "array", items: { type: "string" }, minItems: 1 },
-    cuestionAbierta: { type: "string" },
-  },
-  required: ["acuerdos", "desacuerdos", "cuestionAbierta"],
+type RunOptions = {
+  id: string
+  signal: AbortSignal
+  onEvent?: (event: DebateEvent) => void
 }
 
-function isTextList(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((item) => typeof item === "string" && item.trim() !== "")
-  )
+// Registro del servidor: nunca incluye claves ni cabeceras
+function logger(id: string) {
+  return (message: string) => console.log(`[debate ${id}] ${message}`)
 }
 
-function parseSynthesis(text: string): Synthesis {
-  try {
-    const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)
-    const { acuerdos, desacuerdos, cuestionAbierta } = JSON.parse(json)
-    if (
-      isTextList(acuerdos) &&
-      isTextList(desacuerdos) &&
-      typeof cuestionAbierta === "string" &&
-      cuestionAbierta.trim()
-    ) {
-      return { acuerdos, desacuerdos, cuestionAbierta }
-    }
-  } catch {
-    // Se informa con el error de abajo
-  }
+function modelCaller({ id, signal }: RunOptions) {
+  const log = logger(id)
 
-  throw new ProviderError(
-    "ollama",
-    "respuesta_invalida",
-    "DeepSeek no devolvió una síntesis con el formato esperado"
-  )
-}
-
-export async function runDebate(
-  config: DebateConfig,
-  {
-    id,
-    signal,
-    onEvent,
-  }: {
-    id: string
-    signal: AbortSignal
-    onEvent?: (event: DebateEvent) => void
-  }
-): Promise<DebateResult> {
-  // Registro del servidor: nunca incluye claves ni cabeceras
-  const log = (message: string) => console.log(`[debate ${id}] ${message}`)
-
-  async function call(
+  return async function call(
     provider: ParticipantId | "ollama",
     purpose: string,
     options: { system: string; messages: Message[]; format?: object },
@@ -183,6 +140,16 @@ export async function runDebate(
       throw cause
     }
   }
+}
+
+// Turnos de los participantes, sin la síntesis final
+export async function runTurns(
+  config: DebateConfig,
+  options: RunOptions
+): Promise<Turn[]> {
+  const { id, onEvent } = options
+  const log = logger(id)
+  const call = modelCaller(options)
 
   log(
     `inicio; perfiles openai=${config.perfiles.openai} mistral=${config.perfiles.mistral}`
@@ -214,28 +181,37 @@ export async function runDebate(
     }
   }
 
+  return turnos
+}
+
+// Debate completo, con la moderadora ejecutándose en el servidor
+export async function runDebate(
+  config: DebateConfig,
+  options: RunOptions
+): Promise<DebateResult> {
+  const { id, onEvent } = options
+  const turnos = await runTurns(config, options)
+
   onEvent?.({ tipo: "moderando" })
-  const dialogue = turnos
-    .map(({ participante, texto }) => `${participante}: ${texto}`)
-    .join("\n\n")
+  const call = modelCaller(options)
   const answer = await call("ollama", "síntesis de la moderadora", {
     system: SYNTHESIS_PROMPT,
-    messages: [
-      {
-        role: "user",
-        content: `Pregunta: ${config.pregunta}\n\nDiálogo:\n${dialogue}`,
-      },
-    ],
+    messages: synthesisMessages(config.pregunta, turnos),
     format: SYNTHESIS_SCHEMA,
   })
+
+  const sintesis = parseSynthesis(answer)
+  if (!sintesis) {
+    throw new ProviderError("ollama", "respuesta_invalida", SYNTHESIS_ERROR)
+  }
 
   const moderadora = {
     nombre: MODERATOR.nombre,
     proveedor: MODERATOR.proveedor,
-    sintesis: parseSynthesis(answer),
+    sintesis,
   }
   onEvent?.({ tipo: "sintesis", moderadora })
-  log("debate completado")
+  logger(id)("debate completado")
 
   return { id, ...config, turnos, moderadora }
 }

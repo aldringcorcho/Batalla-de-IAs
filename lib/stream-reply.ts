@@ -1,4 +1,4 @@
-// Respuestas en streaming para los chats individuales (se ejecuta en el navegador)
+// Respuestas de los modelos en streaming (se ejecuta en el navegador)
 import type { Message } from "@/lib/chat"
 import { DEEPSEEK_PERSONALITY } from "@/lib/deepseek-personality"
 
@@ -17,7 +17,7 @@ export async function* streamReply(
   signal?: AbortSignal
 ): AsyncGenerator<string> {
   if (provider === "ollama") {
-    yield* streamOllama(messages, signal)
+    yield* streamOllama(DEEPSEEK_PERSONALITY, messages, { signal })
   } else {
     // OpenAI y Mistral pasan por el servidor para no exponer sus claves
     yield* streamServer(provider, messages, signal)
@@ -81,7 +81,13 @@ function connectionHelp() {
   ].join("\n")
 }
 
-async function* streamOllama(messages: Message[], signal?: AbortSignal) {
+// Llama directamente al Ollama del equipo de quien usa la web
+export async function* streamOllama(
+  system: string,
+  messages: Message[],
+  // format: esquema JSON que debe cumplir la respuesta
+  { signal, format }: { signal?: AbortSignal; format?: object } = {}
+) {
   let response: Response
   try {
     response = await fetch(`${OLLAMA_URL}/api/chat`, {
@@ -89,11 +95,9 @@ async function* streamOllama(messages: Message[], signal?: AbortSignal) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: OLLAMA_MODEL,
-        messages: [
-          { role: "system", content: DEEPSEEK_PERSONALITY },
-          ...messages,
-        ],
+        messages: [{ role: "system", content: system }, ...messages],
         stream: true,
+        format,
       }),
       signal,
     })
