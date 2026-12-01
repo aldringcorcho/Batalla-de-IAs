@@ -11,7 +11,7 @@
 }
 ```
 
-Perfiles válidos: `analitico`, `esceptico`, `optimista`, `etico`, `comunista-hippie`, `extremista`.
+Perfiles válidos: `analitico`, `esceptico`, `optimista`, `etico`, `hippie`, `extremista`.
 
 La respuesta es un JSON con `turnos` (quién habla y su texto) y `moderadora.sintesis` (`acuerdos`, `desacuerdos`, `cuestionAbierta`). La interfaz pide la misma información en directo con la cabecera `Accept: application/x-ndjson`.
 
