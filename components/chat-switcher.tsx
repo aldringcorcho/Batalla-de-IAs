@@ -14,7 +14,7 @@ const TABS = [
     id: assistant.id,
     label: assistant.label,
     icon: <AiLogo assistant={assistant} />,
-    content: <Chat endpoint={assistant.endpoint} name={assistant.name} />,
+    content: <Chat provider={assistant.provider} name={assistant.name} />,
   })),
   {
     id: "group",

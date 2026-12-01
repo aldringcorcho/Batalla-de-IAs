@@ -4,20 +4,19 @@ import * as React from "react"
 
 import { NeuInput } from "@/components/ui/neu-input"
 import type { Message } from "@/lib/chat"
-import { streamReply } from "@/lib/stream-reply"
+import { streamReply, type ChatProvider } from "@/lib/stream-reply"
+import { useStickToBottom } from "@/lib/use-stick-to-bottom"
 import { cn } from "@/lib/utils"
 
-function Chat({ endpoint, name }: { endpoint: string; name: string }) {
+function Chat({ provider, name }: { provider: ChatProvider; name: string }) {
   const [messages, setMessages] = React.useState<Message[]>([])
   const [input, setInput] = React.useState("")
   const [error, setError] = React.useState<string | null>(null)
   const [isLoading, setIsLoading] = React.useState(false)
-  const listRef = React.useRef<HTMLDivElement>(null)
+  const { ref: listRef, onScroll, follow } = useStickToBottom(messages, error)
+  const abortRef = React.useRef<AbortController | null>(null)
 
-  React.useEffect(() => {
-    const list = listRef.current
-    if (list) list.scrollTop = list.scrollHeight
-  }, [messages, error])
+  React.useEffect(() => () => abortRef.current?.abort(), [])
 
   async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -30,11 +29,21 @@ function Chat({ endpoint, name }: { endpoint: string; name: string }) {
     setInput("")
     setError(null)
     setIsLoading(true)
+    follow()
+
+    const controller = new AbortController()
+    abortRef.current = controller
 
     try {
-      await streamReply(endpoint, history, (answer) => {
+      let answer = ""
+      for await (const text of streamReply(
+        provider,
+        history,
+        controller.signal
+      )) {
+        answer += text
         setMessages([...history, { role: "assistant", content: answer }])
-      })
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Error desconocido")
     } finally {
@@ -48,6 +57,7 @@ function Chat({ endpoint, name }: { endpoint: string; name: string }) {
     <>
       <div
         ref={listRef}
+        onScroll={onScroll}
         aria-live="polite"
         className="mb-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2"
       >
@@ -70,7 +80,10 @@ function Chat({ endpoint, name }: { endpoint: string; name: string }) {
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p
+            role="alert"
+            className="text-sm wrap-break-word whitespace-pre-line text-destructive"
+          >
             {error}
           </p>
         )}
