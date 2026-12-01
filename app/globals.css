@@ -4,6 +4,20 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Neumorfismo: el fondo y la card comparten color; el relieve lo dan las sombras */
+@theme inline {
+    --color-neu: var(--neu-bg);
+    --shadow-neu:
+        12px 12px 24px var(--neu-shadow-dark),
+        -12px -12px 24px var(--neu-shadow-light);
+    --shadow-neu-sm:
+        4px 4px 8px var(--neu-shadow-dark),
+        -4px -4px 8px var(--neu-shadow-light);
+    --shadow-neu-inset:
+        inset 4px 4px 8px var(--neu-shadow-dark),
+        inset -4px -4px 8px var(--neu-shadow-light);
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: var(--font-sans);
@@ -80,10 +94,14 @@
     --sidebar-accent-foreground: oklch(0.212 0.019 322.12);
     --sidebar-border: oklch(0.922 0.005 325.62);
     --sidebar-ring: oklch(0.711 0.019 323.02);
-}
+    --neu-bg: oklch(0.93 0.006 265);
+    --neu-shadow-dark: oklch(0.8 0.018 265);
+    --neu-shadow-light: oklch(1 0 0);}
 
 .dark {
-    --background: oklch(0.145 0.008 326);
+    --neu-bg: oklch(0.25 0.012 265);
+    --neu-shadow-dark: oklch(0.17 0.012 265);
+    --neu-shadow-light: oklch(0.32 0.012 265);    --background: oklch(0.145 0.008 326);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.212 0.019 322.12);
     --card-foreground: oklch(0.985 0 0);
