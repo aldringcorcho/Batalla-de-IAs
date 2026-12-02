@@ -31,6 +31,9 @@ pnpm-debug.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# copia generada de boopface
+/public/vendor/
+
 # vercel
 .vercel
 

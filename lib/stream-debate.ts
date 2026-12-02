@@ -4,6 +4,7 @@ import {
   type DebateEvent,
   type Turn,
 } from "@/lib/debate"
+import { showEvent } from "@/lib/debate-pace"
 import { streamOllama } from "@/lib/stream-reply"
 import {
   parseSynthesis,
@@ -56,7 +57,7 @@ export async function streamDebate(
       }
       moderating ||= event.tipo === "moderando"
       failed ||= event.tipo === "error"
-      onEvent(event)
+      await showEvent(event, onEvent, signal)
     }
   }
 

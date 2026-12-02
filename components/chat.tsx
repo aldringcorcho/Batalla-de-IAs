@@ -2,13 +2,18 @@
 
 import * as React from "react"
 
+import { AiFace, type FaceState } from "@/components/ai-face"
+import { CardGlow } from "@/components/card-glow"
+import { MessageRow } from "@/components/message-row"
 import { NeuInput } from "@/components/ui/neu-input"
+import type { Assistant } from "@/lib/assistants"
 import type { Message } from "@/lib/chat"
-import { streamReply, type ChatProvider } from "@/lib/stream-reply"
+import { streamReply } from "@/lib/stream-reply"
 import { useStickToBottom } from "@/lib/use-stick-to-bottom"
 import { cn } from "@/lib/utils"
 
-function Chat({ provider, name }: { provider: ChatProvider; name: string }) {
+function Chat({ assistant }: { assistant: Assistant }) {
+  const { provider, name } = assistant
   const [messages, setMessages] = React.useState<Message[]>([])
   const [input, setInput] = React.useState("")
   const [error, setError] = React.useState<string | null>(null)
@@ -53,39 +58,70 @@ function Chat({ provider, name }: { provider: ChatProvider; name: string }) {
 
   const isThinking = isLoading && messages.at(-1)?.role === "user"
 
+  const face: FaceState = isThinking
+    ? "waiting"
+    : isLoading
+      ? assistant.emocion
+      : error
+        ? "failure"
+        : "idle"
+
   return (
     <>
+      <CardGlow color={isLoading ? assistant.color : undefined} />
+
       <div
         ref={listRef}
         onScroll={onScroll}
         aria-live="polite"
         className="mb-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2"
       >
-        {messages.map((message, index) => (
-          <p
-            key={index}
-            className={cn(
-              "max-w-[85%] rounded-2xl px-4 py-3 text-sm wrap-break-word whitespace-pre-wrap",
-              message.role === "user"
-                ? "self-end shadow-neu-inset"
-                : "self-start shadow-neu-sm"
-            )}
-          >
-            {message.content.trim()}
-          </p>
-        ))}
+        {messages.length === 0 && (
+          <AiFace assistant={assistant} size={128} className="m-auto" />
+        )}
+        {messages.map((message, index) => {
+          const bubble = (
+            <p
+              className={cn(
+                "w-fit max-w-[85%] rounded-2xl px-4 py-3 text-sm wrap-break-word whitespace-pre-wrap",
+                message.role === "user"
+                  ? "ml-auto shadow-neu-inset"
+                  : "max-w-full shadow-neu-sm"
+              )}
+            >
+              {message.content.trim()}
+            </p>
+          )
+
+          return message.role === "user" ? (
+            <React.Fragment key={index}>{bubble}</React.Fragment>
+          ) : (
+            // Solo el último mensaje anima su rostro
+            <MessageRow
+              key={index}
+              assistant={assistant}
+              state={index === messages.length - 1 && !error ? face : "idle"}
+            >
+              {bubble}
+            </MessageRow>
+          )
+        })}
         {isThinking && (
-          <p className="animate-pulse text-sm text-muted-foreground">
-            Pensando...
-          </p>
+          <MessageRow assistant={assistant} state={face}>
+            <p className="mt-9 animate-pulse text-sm text-muted-foreground">
+              Pensando...
+            </p>
+          </MessageRow>
         )}
         {error && (
-          <p
-            role="alert"
-            className="text-sm wrap-break-word whitespace-pre-line text-destructive"
-          >
-            {error}
-          </p>
+          <MessageRow assistant={assistant} state={face}>
+            <p
+              role="alert"
+              className="mt-2 text-sm wrap-break-word whitespace-pre-line text-destructive"
+            >
+              {error}
+            </p>
+          </MessageRow>
         )}
       </div>
 

@@ -12,7 +12,7 @@ function NeuInput({
       type={type}
       data-slot="neu-input"
       className={cn(
-        "h-12 w-full rounded-full bg-neu px-5 text-sm text-foreground shadow-neu-inset transition-shadow outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
+        "h-12 w-full rounded-full bg-neu px-5 text-sm text-foreground shadow-neu-inset transition-shadow outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}

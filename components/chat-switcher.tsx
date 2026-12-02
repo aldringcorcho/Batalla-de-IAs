@@ -3,7 +3,7 @@
 import * as React from "react"
 import { UsersIcon } from "lucide-react"
 
-import { AiLogo } from "@/components/ai-logo"
+import { AiFace } from "@/components/ai-face"
 import { Chat } from "@/components/chat"
 import { GroupChat } from "@/components/group-chat"
 import { ASSISTANTS } from "@/lib/assistants"
@@ -13,13 +13,13 @@ const TABS = [
   ...ASSISTANTS.map((assistant) => ({
     id: assistant.id,
     label: assistant.label,
-    icon: <AiLogo assistant={assistant} />,
-    content: <Chat provider={assistant.provider} name={assistant.name} />,
+    icon: <AiFace assistant={assistant} size={28} />,
+    content: <Chat assistant={assistant} />,
   })),
   {
     id: "group",
     label: "Todas",
-    icon: <UsersIcon aria-hidden className="size-4" />,
+    icon: <UsersIcon aria-hidden className="size-7" />,
     content: <GroupChat />,
   },
 ]
@@ -37,7 +37,7 @@ function ChatSwitcher() {
             aria-pressed={tab.id === activeId}
             onClick={() => setActiveId(tab.id)}
             className={cn(
-              "flex h-14 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+              "flex h-16 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab.id === activeId
                 ? "text-foreground shadow-neu-inset"
                 : "text-muted-foreground shadow-neu-sm"

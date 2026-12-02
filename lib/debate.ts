@@ -1,4 +1,5 @@
 // Tipos y reglas del debate, compartidos por el servidor y el navegador
+import type { Emotions } from "@/lib/emotions"
 import type { ProfileId } from "@/lib/profiles"
 
 export const MAX_QUESTION_LENGTH = 500
@@ -65,6 +66,8 @@ export type DebateError = {
 export type DebateEvent =
   | { tipo: "turno"; turno: Turn }
   | { tipo: "texto"; orden: number; fragmento: string }
+  // Cómo se sienten el autor del turno y quien lo escucha
+  | ({ tipo: "emocion"; orden: number } & Emotions)
   | { tipo: "moderando" }
   | { tipo: "sintesis"; moderadora: Moderation }
   | { tipo: "error"; error: DebateError }

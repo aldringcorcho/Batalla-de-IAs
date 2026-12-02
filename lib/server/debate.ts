@@ -11,6 +11,7 @@ import {
   type ParticipantId,
   type Turn,
 } from "@/lib/debate"
+import { GESTURES, parseEmotions } from "@/lib/emotions"
 import { isProfileId, PROFILES } from "@/lib/profiles"
 import { modelOf, ProviderError, streamProvider } from "@/lib/server/providers"
 import {
@@ -67,8 +68,13 @@ function participantPrompt(participant: Participant, config: DebateConfig) {
 
   return `Eres ${participant.nombre} y participas en un debate con ${rival.nombre}.
 Tu perfil es "${profile.label}": ${profile.instrucciones}
-Responde a lo que ha dicho tu rival sin abandonar tu perfil.
-Habla en español, en texto plano, con un máximo de tres frases y sin escribir tu nombre delante.`
+El perfil marca tu tono y tu punto de vista, pero cada intervención debe tener sentido:
+- Habla de la pregunta del debate, sin irte por las ramas.
+- Si abres el debate, di claramente tu postura y tu motivo principal.
+- Si tu rival ya ha hablado, contesta a un argumento suyo concreto con una razón o un ejemplo fácil de entender.
+- Mantén tu postura y aporta una idea nueva en cada turno, sin repetir frases ni muletillas anteriores.
+- No inventes datos, cifras ni estudios.
+Habla en español claro y natural, en texto plano, con un máximo de tres frases y sin escribir tu nombre delante.`
 }
 
 // Cada modelo ve sus intervenciones como propias y las del rival como recibidas
@@ -142,10 +148,68 @@ function modelCaller({ id, signal }: RunOptions) {
   }
 }
 
+function emotionPrompt(
+  author: Participant,
+  listener: Participant,
+  config: DebateConfig
+) {
+  const describe = (participant: Participant) => {
+    const profile = PROFILES[config.perfiles[participant.proveedor]]
+    return `${participant.nombre}, con perfil "${profile.label}": ${profile.instrucciones}`
+  }
+  const list = Object.entries(GESTURES)
+    .map(([id, meaning]) => `- ${id}: ${meaning}`)
+    .join("\n")
+
+  return `Eliges las expresiones faciales de dos participantes de un debate.
+Autor de la intervención: ${describe(author)}
+Oyente: ${describe(listener)}
+
+Lee la intervención y decide:
+- "autor": lo que siente quien la ha dicho, según lo que dice y su tono.
+- "oyente": lo que siente quien la escucha, según le guste o no el contenido y el trato, visto desde su perfil.
+
+El carácter de cada perfil manda sobre el gesto. Por ejemplo: a un perfil agresivo lo que no le gusta lo enfada (angry) y cuando cree que gana presume (smug-bounce); a uno amoroso lo amable le provoca love y los insultos lo entristecen (failure); a uno escéptico lo que no tiene pruebas le hace desconfiar (wary). Usa shake solo si ningún otro encaja mejor.
+
+Gestos disponibles:
+${list}
+
+Responde solo con un JSON como {"autor":"gesto","oyente":"gesto"}.`
+}
+
+// Evalúa un turno. Si falla, el debate sigue sin ese gesto.
+async function evaluateTurn(
+  author: Participant,
+  turno: Turn,
+  config: DebateConfig,
+  options: RunOptions
+) {
+  const listener = PARTICIPANTS.find((other) => other !== author)!
+
+  try {
+    // Evalúa el modelo de quien escucha
+    const answer = await modelCaller(options)(
+      listener.proveedor,
+      `emoción del turno ${turno.orden}`,
+      {
+        system: emotionPrompt(author, listener, config),
+        messages: [{ role: "user", content: turno.texto }],
+      }
+    )
+    const emotions = parseEmotions(answer)
+    if (emotions) {
+      options.onEvent?.({ tipo: "emocion", orden: turno.orden, ...emotions })
+    }
+  } catch (cause) {
+    if (options.signal.aborted) throw cause
+  }
+}
+
 // Turnos de los participantes, sin la síntesis final
 export async function runTurns(
   config: DebateConfig,
-  options: RunOptions
+  options: RunOptions,
+  { evaluate = false } = {}
 ): Promise<Turn[]> {
   const { id, onEvent } = options
   const log = logger(id)
@@ -178,6 +242,7 @@ export async function runTurns(
           onEvent?.({ tipo: "texto", orden: turno.orden, fragmento })
       )
       turnos.push(turno)
+      if (evaluate) await evaluateTurn(participant, turno, config, options)
     }
   }
 

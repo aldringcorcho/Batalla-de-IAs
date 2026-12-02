@@ -11,7 +11,7 @@
 }
 ```
 
-Perfiles válidos: `analitico`, `esceptico`, `optimista`, `etico`, `hippie`, `extremista`.
+Perfiles válidos: `analitico`, `esceptico`, `pragmatica`, `creativa`, `empatica`, `estratega`, `pedagogica`, `conciliadora`, `optimista`, `etico`, `hippie`, `extremista`. Las pruebas 1 a 6 son anteriores a esta lista y a las instrucciones actuales.
 
 La respuesta es un JSON con `turnos` (quién habla y su texto) y `moderadora.sintesis` (`acuerdos`, `desacuerdos`, `cuestionAbierta`). La interfaz pide la misma información en directo con la cabecera `Accept: application/x-ndjson`.
 
@@ -23,7 +23,7 @@ La respuesta es un JSON con `turnos` (quién habla y su texto) y `moderadora.sin
 
 ### Moderación desde el navegador
 
-La interfaz llama a `/api/debate?moderacion=navegador`. El servidor genera solo los turnos y el navegador pide la síntesis al Ollama del equipo (`lib/stream-debate.ts`). Así el debate puede funcionar con la app desplegada en Vercel, cuyo servidor no tiene acceso a ese Ollama. Sin ese parámetro, el servidor hace la síntesis como se describe arriba, y es lo que cubren las pruebas de esta carpeta.
+La interfaz llama a `/api/debate?moderacion=navegador`. El servidor genera solo los turnos y el navegador pide la síntesis al Ollama del equipo (`lib/stream-debate.ts`). Así el debate puede funcionar con la app desplegada en Vercel, cuyo servidor no tiene acceso a ese Ollama. En este modo, el modelo de quien escucha evalúa además cada turno y se envía un evento `emocion` con los gestos de ambos rostros (cuatro llamadas más por debate). El navegador muestra el texto despacio; los tiempos están en `lib/debate-pace.ts`. Sin ese parámetro, el servidor hace la síntesis como se describe arriba, y es lo que cubren las pruebas de esta carpeta.
 
 ## Cómo llega el perfil al modelo
 
@@ -53,6 +53,14 @@ Todos indican en `error.parte` qué ha fallado y conservan los turnos ya generad
 | Tiempo agotado (forzado) | 504, `parte: "mistral"` | [5a-tiempo-agotado.md](5a-tiempo-agotado.md) |
 | Error de proveedor (forzado) | 502, `parte: "openai"` | [5b-error-de-proveedor.md](5b-error-de-proveedor.md) |
 | Modo en directo | Eventos hasta la síntesis | [6-modo-en-directo.md](6-modo-en-directo.md) |
+| Pregunta sugerida (Analítica y Escéptica) | 200, con síntesis | [7-pregunta-sugerida.md](7-pregunta-sugerida.md) |
+| Misma pregunta, Mistral Conciliadora | Solo cambia el perfil de Mistral | [8-pregunta-sugerida-cambio.md](8-pregunta-sugerida-cambio.md) |
+
+Con la pregunta sobre el uso de IA en las pruebas prácticas de programación, Brisa **escéptica** cuestiona: «¿cómo sabremos si el estudiante realmente entiende el código que entrega?». Brisa **conciliadora** busca un acuerdo: «podríamos permitir su uso pero evaluar también el proceso de pensamiento del estudiante».
+
+### Recorrido de la interfaz
+
+Comprobado en Edge, a 360 px y a 1100 px de ancho, usando el teclado: la pregunta con solo espacios no genera petición; pulsar Enter dos veces genera una sola; Anterior, contador «Turno 4 de 5», Reproducir (se detiene en el 5), filtro por participante, reinicio al empezar otro debate, y Detener seguido de la aparición de Reintentar.
 
 ### Diferencia entre perfiles (pruebas 1 y 2)
 

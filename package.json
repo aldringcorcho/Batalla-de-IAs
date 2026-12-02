@@ -4,7 +4,9 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-boopface.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-boopface.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -13,6 +15,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "boopface": "^0.9.2",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.84.0",

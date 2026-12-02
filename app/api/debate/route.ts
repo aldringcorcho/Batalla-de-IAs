@@ -89,7 +89,8 @@ export async function POST(request: Request) {
           onEvent: send,
         }
         if (browserModerates) {
-          await runTurns(result.config, options)
+          // La interfaz pide además la emoción que provoca cada turno
+          await runTurns(result.config, options, { evaluate: true })
           send({ tipo: "moderando" })
         } else {
           await runDebate(result.config, options)
